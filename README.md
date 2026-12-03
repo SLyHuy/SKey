@@ -66,9 +66,13 @@ Bộ gõ nhìn thấy mọi phím bạn gõ, nên SKey được thiết kế đ�
 - **Báo lỗ hổng bảo mật:** báo riêng qua GitHub, không mở Issue công khai. Xem [SECURITY.md](SECURITY.md).
 
 ### Gõ song ngữ (viết code, comment)
-- **SKey không bao giờ tự sửa chữ đã gõ.** Chữ hiện ra thế nào thì giữ thế ấy, kể cả khi kết thúc từ. Gõ nhầm (ví dụ `taank` ra "tânk") thì bấm ⌫ sửa lại: "tân", rồi gõ `j` ra "tận".
-- Từ không thể là tiếng Việt thì không bao giờ bị thêm dấu: `class`, `function`, `return`, `window`, `string`, `useState`.
-- Từ tiếng Anh mà phím gõ tạo thành dấu tiếng Việt thì **gõ lặp phím dấu** để bỏ dấu, như Unikey: `consst` → const, `usser` → user, `serrver` → server, `dataa` → data, `iff` → if, `tesst` → test, `passs` → pass, `errror` → error. Gõ lặp có hiệu lực ngay: `nex` ra nẽ, gõ thêm `x` ra nex.
+- **Không tự sửa lỗi gõ tiếng Việt.** Gõ nhầm chữ (ví dụ `taank` ra "tânk") vẫn giữ nguyên để bạn bấm ⌫ sửa lại ("tân", rồi gõ `j` ra "tận") thay vì tự đổi sau lưng.
+- **Tự nhận diện chuỗi không thể là tiếng Việt** để không bị thêm dấu (hoặc tự khôi phục phím gốc ngay khi phát hiện dấu hiệu chắc chắn):
+  - Từ vi phạm cấu trúc âm tiết tiếng Việt (`class`, `function`, `return`, `window`, `string`, `pyspark`, `physics`…).
+  - Từ CamelCase, PascalCase, tên riêng pha hoa/thường và từ viết tắt ghép chữ (`useState`, `isEmpty`, `AirPods`, `MongoDB`, `URLSession`, `AWSLambda`…).
+  - Địa chỉ email, tên miền, URL, đường dẫn, tên file, định danh và toán tử code (`user@gmail.com`, `google.com`, `https://docs.google.com/forms`, `/var/log`, `main.rs`, `user_name`, `console.log`, `std::sort`, `ptr->next`, `$USER`, `--no-verify`, `user=test`, `0xbeef`, `base64`…).
+  - Các cách viết tiếng Việt có dấu câu quen thuộc vẫn hoạt động bình thường: `có/không`, `cà-phê`, `500.000đ`, `@Tuấn`, `#việt`, `_chào_`, `console.log("Xin chào")`.
+- Với từ tiếng Anh đơn lẻ trùng quy tắc dấu tiếng Việt, **gõ lặp phím dấu** để bỏ dấu ngay, như Unikey: `consst` → const, `usser` → user, `serrver` → server, `dataa` → data, `iff` → if, `tesst` → test, `passs` → pass, `errror` → error. Gõ lặp có hiệu lực ngay: `nex` ra nẽ, gõ thêm `x` ra nex.
 
 ## Phát triển
 
@@ -131,6 +135,7 @@ Muốn build thử trên máy thì chạy `./scripts/release.sh`: bản build ma
 Packages/SKeyEngine/   Engine Telex thuần Swift (không dùng AppKit) + test (Swift Testing)
   TelexEngine.swift    Nhận phím, tính lại cả từ, trả về phần cần sửa (xoá n ký tự + chèn chuỗi)
   Syllable.swift       Cấu trúc âm tiết, kiểm tra hợp lệ, vị trí dấu
+  TypingSession.swift  Theo dõi ngữ cảnh trước con trỏ, sửa từ cũ, nhận diện email/tên miền/URL/code
 App/
   KeyboardTap.swift    CGEventTap, tự bật lại khi macOS tắt tap, gửi phím
   KeyRouter.swift      Phân loại phím: chữ, ngắt từ, backspace, di chuyển con trỏ, phím tắt

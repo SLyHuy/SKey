@@ -41,6 +41,11 @@ public struct TelexEngine: Sendable {
 
     public var isEmpty: Bool { keys.isEmpty }
 
+    /// True when Telex transformed the word without a doubled-key undo, so raw typed keys
+    /// can be restored cleanly if a later separator proves the token is non-Vietnamese.
+    var isRestorable: Bool { transformed && undoText == nil && !raw }
+    var rawKeys: String { String(keys) }
+
     /// Feeds one typed character of the current word.
     public mutating func process(_ key: Character) -> Edit {
         keys.append(key)
@@ -112,14 +117,25 @@ public struct TelexEngine: Sendable {
         undoText = nil
         raw = startRaw || keys.count > Self.maxKeys
         guard !raw else { return }
+        var seenLower = false
         for i in keys.indices {
             if raw { break }
-            apply(keys[i], at: i)
+            apply(keys[i], at: i, seenLower: &seenLower)
         }
     }
 
-    private mutating func apply(_ key: Character, at index: Int) {
+    private mutating func apply(_ key: Character, at index: Int, seenLower: inout Bool) {
         let letter = Letter(key: key)
+        // A lowercase letter followed by an uppercase letter (camelCase / PascalCase like
+        // "useState", "isEmpty", "AirPods", "PieChart") can never be Vietnamese: restore
+        // the typed keys and pass the rest through untouched.
+        if letter.isASCIILetter, letter.upper, seenLower {
+            undoText = nil
+            raw = true
+            return
+        }
+        if letter.isASCIILetter, !letter.upper { seenLower = true }
+
         // An uppercase key is a command only in an all-caps word ("VIEEJT"), so camelCase
         // identifiers like "useState" keep their capitals.
         let isCommandCase = !letter.upper || letters.allSatisfy(\.upper)
@@ -134,6 +150,16 @@ public struct TelexEngine: Sendable {
             undoEnd = index + 1
             raw = true
         case .notApplicable:
+            // An acronym followed by lowercase letters ("URLSession", "AWSLambda", "OSVersion")
+            // cannot be Vietnamese once it breaks syllable rules; sticky-Shift Vietnamese
+            // ("VIệt", "CHào", "ĐƯợc") remains valid and is left alone.
+            if transformed, letter.isASCIILetter, !letter.upper,
+               letters.count >= 2, letters.allSatisfy({ $0.isASCIILetter && $0.upper }),
+               !Syllable.isValid(letters + [letter], tone: tone, complete: false) {
+                undoText = nil
+                raw = true
+                return
+            }
             // Keep the marks even if this letter breaks the word ("tân" + k → "tânk"): the
             // user sees their typo and fixes it with Backspace.
             letters.append(letter)

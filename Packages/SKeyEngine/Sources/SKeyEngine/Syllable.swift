@@ -59,6 +59,7 @@ enum Syllable {
         let finalCandidates = complete ? [final] : extensions(of: final)
 
         return clusters.contains { c in
+            guard clusterFitsInitial(initial, c.text) else { return false }
             if complete {
                 guard c.letters.count == cluster.count, zip(cluster, c.letters).allSatisfy({
                     $0.base == $1.base && $0.mod == $1.mod
@@ -71,7 +72,7 @@ enum Syllable {
             }
             if final.isEmpty { return !complete || c.rule != .required }
             guard c.rule != .forbidden else { return false }
-            return finalCandidates.contains { finalFits(c.text, $0) }
+            return finalCandidates.contains { finalFits(initial: initial, cluster: c.text, final: $0) }
         }
     }
 
@@ -121,31 +122,69 @@ enum Syllable {
         }
     }
 
+    private static let yInitials: Set<String> = [
+        "", "h", "k", "l", "m", "n", "s", "t", "th", "v", "qu",
+    ]
+
+    private static let quClusters: Set<String> = [
+        "a", "ă", "â", "e", "ê", "i", "o", "ô", "ơ", "y",
+        "ai", "ao", "au", "ay", "âu", "ây", "eo", "êu", "yê",
+    ]
+
+    private static let giForbiddenClusters: Set<String> = [
+        "i", "ia", "iê", "iu", "iêu", "y", "yê", "yêu",
+        "oa", "oă", "oe", "oo", "uâ", "uê", "uy", "uyê",
+        "oai", "oay", "oeo", "uây", "uya", "uyu",
+    ]
+
     /// Spelling rules tying the initial consonant to the first vowel (ki/ke, ghi, nghe, ca, ga, nga).
     private static func initialFits(_ initial: String, _ vowel: Letter) -> Bool {
+        if vowel.base == "y", !yInitials.contains(initial) { return false }
         let front = vowel.base == "i" || vowel.base == "e" || vowel.base == "y"
         switch initial {
-        case "k", "gh", "ngh": return front
+        case "k": return front
+        case "gh", "ngh": return vowel.base == "i" || vowel.base == "e"
         case "c", "ng": return !front
         case "g": return vowel.base != "e" && vowel.base != "y"
+        case "gi": return vowel.base != "i" && vowel.base != "y"
+        case "qu": return vowel.base != "u"
         default: return true
         }
     }
 
-    /// Which finals may follow a vowel cluster: ch/nh only after a, ê, i, y; c/ng never after i, y, uy
-    /// (Vietnamese writes -ich/-inh there, which also keeps English "-ing" words intact).
-    private static func finalFits(_ cluster: String, _ final: String) -> Bool {
-        // Rare clusters take only a few finals: khoen/khoét, huệch/tuềnh, huynh/huých/tuýt/tuýp.
+    private static func clusterFitsInitial(_ initial: String, _ cluster: String) -> Bool {
+        switch cluster {
+        case "yê": return initial.isEmpty || initial == "qu"
+        case "yêu": return initial.isEmpty
+        default: break
+        }
+        switch initial {
+        case "qu": return quClusters.contains(cluster)
+        case "gi": return !giForbiddenClusters.contains(cluster)
+        default: return true
+        }
+    }
+
+    /// Which finals may follow a vowel cluster: ch/nh only after a, ê, i, y, oa, uê, uy (never
+    /// after iê/yê/uyê or gi+ê); c/ng never after i, y, uy, or non-gi ê (Vietnamese writes
+    /// -ich/-inh/-êch/-ênh there, which also keeps English "-ing" and "-iech-" words intact).
+    private static func finalFits(initial: String, cluster: String, final: String) -> Bool {
         switch cluster {
         case "oe": return final == "n" || final == "t"
         case "uê": return final == "ch" || final == "nh"
         case "uy": return ["ch", "nh", "t", "p"].contains(final)
+        case "oo": return final == "c" || final == "ng"
+        case "uâ": return final == "n" || final == "t" || final == "ng"
+        case "uyê": return final == "n" || final == "t"
+        case "y": return !initial.isEmpty && ["ch", "nh", "t", "p"].contains(final)
+        case "ê":
+            if initial == "gi" { return final != "ch" && final != "nh" }
+            return final != "c" && final != "ng"
         default: break
         }
         switch final {
         case "ch", "nh":
-            guard let last = cluster.last else { return false }
-            return last == "a" || last == "ê" || last == "i" || last == "y"
+            return ["a", "ê", "i", "y", "oa", "uê", "uy"].contains(cluster)
         case "c", "ng":
             return !["i", "y", "uy"].contains(cluster)
         default:
